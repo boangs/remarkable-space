@@ -73,6 +73,16 @@ func Dial(ctx context.Context, host, password string, log Logger) (*Client, erro
 		Auth:            auth,
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // 见函数注释
 		Timeout:         10 * time.Second,
+		// 主机密钥算法必须把 ssh-ed25519 排在 RSA 前面。设备的 dropbear 只加载了
+		// ed25519 主机密钥, KEXINIT 里却仍广告 rsa-sha2-256/ssh-rsa; Go 客户端
+		// 默认 RSA 优先, dropbear 选中 RSA 后断言 rsa.c:164 `key != NULL' 失败,
+		// 直接断开 —— 客户端只看到 "handshake failed: EOF"。OpenSSH 默认 ed25519
+		// 优先, 所以手动 ssh 能连 (2026-11-22 用 dropbear 2022.83 复现)。
+		HostKeyAlgorithms: []string{
+			"ssh-ed25519",
+			"ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
+			"rsa-sha2-256", "rsa-sha2-512", "ssh-rsa",
+		},
 	}
 	d := net.Dialer{Timeout: cfg.Timeout}
 	raw, err := d.DialContext(ctx, "tcp", host)
