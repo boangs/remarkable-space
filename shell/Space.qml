@@ -93,6 +93,10 @@ Rectangle {
     }
     function applyScreenMode() {
         if (space._screenModeItem) { space._screenModeItem.destroy(); space._screenModeItem = null }
+        // 键盘弹出时不挂外壳标记: 键盘自带 ScreenModeItem(仅键盘区), 两个标记叠在
+        // 3.30.0.111 上会让每次按键整屏 colorize(0,0 954x1696), 空间里打字比原生笔记慢
+        // 很多 (原生笔记没有外壳的全屏标记)。键盘收起后 applyScreenMode 再挂回来。
+        if (Qt.inputMethod.visible) return
         try {
             space._screenModeItem = Qt.createQmlObject(
                 'import QtQuick; import xofm.libs.epaper; ScreenModeItem { anchors.fill: parent; mode: ScreenModeItem.'
@@ -103,6 +107,17 @@ Rectangle {
         }
     }
     onScreenModeChanged: space.applyScreenMode()
+    // 键盘出现/收起时切换外壳标记 (见 applyScreenMode 里的说明)
+    Connections {
+        target: Qt.inputMethod
+        function onVisibleChanged() {
+            if (Qt.inputMethod.visible) {
+                if (space._screenModeItem) { space._screenModeItem.destroy(); space._screenModeItem = null }
+            } else {
+                space.applyScreenMode()
+            }
+        }
+    }
 
     // ─── 滚动合并渲染: 滑动/惯性期间不逐帧刷屏, 停手后一次到位 ───────────
     // 3.30.0.111 实测: QML 逐帧像素滚动会把整页 QRegion 每帧提交一次(同一手势 28 帧),
