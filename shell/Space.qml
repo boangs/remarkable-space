@@ -93,10 +93,6 @@ Rectangle {
     }
     function applyScreenMode() {
         if (space._screenModeItem) { space._screenModeItem.destroy(); space._screenModeItem = null }
-        // 键盘弹出时不用用户档位: 由 onVisibleChanged 换成整屏 Animation (打字快刷),
-        // 两个标记叠在 3.30.0.111 上会每次按键整屏 colorize(0,0 954x1696)。
-        // 键盘收起后 applyScreenMode 再按用户档位挂回来。
-        if (Qt.inputMethod.visible) return
         try {
             space._screenModeItem = Qt.createQmlObject(
                 'import QtQuick; import xofm.libs.epaper; ScreenModeItem { anchors.fill: parent; mode: ScreenModeItem.'
@@ -107,27 +103,6 @@ Rectangle {
         }
     }
     onScreenModeChanged: space.applyScreenMode()
-    // 键盘出现/收起时切换外壳标记 (见 applyScreenMode 里的说明)。
-    // 键盘期间整屏用 Animation: 原生笔记进文本模式就是整屏 animation, 我们的中文
-    // 键盘也是整屏常驻 Animation; 空间默认键盘只标了键盘区, 文本回显区仍走外壳档位,
-    // 所以慢。这里让整个输入会话也吃快刷, 键盘收起恢复用户档位。
-    Connections {
-        target: Qt.inputMethod
-        function onVisibleChanged() {
-            if (Qt.inputMethod.visible) {
-                if (space._screenModeItem) { space._screenModeItem.destroy(); space._screenModeItem = null }
-                try {
-                    space._screenModeItem = Qt.createQmlObject(
-                        'import QtQuick; import xofm.libs.epaper; ScreenModeItem { anchors.fill: parent; mode: ScreenModeItem.Animation }',
-                        space, "spaceScreenMode")
-                } catch (e) {
-                    console.warn("[space] typing ScreenModeItem 不可用: " + e)
-                }
-            } else {
-                space.applyScreenMode()
-            }
-        }
-    }
 
     // ─── 滚动合并渲染: 滑动/惯性期间不逐帧刷屏, 停手后一次到位 ───────────
     // 3.30.0.111 实测: QML 逐帧像素滚动会把整页 QRegion 每帧提交一次(同一手势 28 帧),
